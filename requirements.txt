@@ -1,2 +1,1 @@
-SharedMemory>=1.5.0, <= 1.6.0
-numpy>=1.21
+sharedmemory[numpy]>=1.5.0, <= 1.6.0
