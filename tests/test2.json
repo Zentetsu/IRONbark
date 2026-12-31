@@ -1,7 +1,7 @@
 {
-    "name": "test",
-    "sender": {},
-    "listener": {
-        "sender_1": []
-    }
+  "name": "test",
+  "sender": {},
+  "listener": {
+    "sender_1": []
+  }
 }

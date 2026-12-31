@@ -41,9 +41,9 @@ HISTORY:
 2024-11-05	Zen	Avoid infinite loop when FAIL
 """  # noqa
 
-# import sys
+import sys
 
-# sys.path.insert(0, "../")
+sys.path.insert(0, "../")
 
 from IRONbark.Module import Module
 import unittest
@@ -64,9 +64,10 @@ class TestIRONBark(unittest.TestCase):
         """Test adding a Sender to a Module."""
         try:
             m = Module("test_1", silent=True)
-            m.addSender("name_0", value=10)
-            self.assertTrue(m.getValue("name_0") == 10)
-            self.assertTrue(m["name_0"][0] == 10)
+            m.addSender(name="sender_1", path="test_sender.json")
+            self.assertTrue(m.getValue("sender_1")["tick"] == 0)
+            self.assertTrue(m["sender_1"]["tick"] == 0)
+            self.assertTrue(m["sender_1"]["state"] == "idle")
             m.stopModule()
         except:
             m.stopModule()
@@ -76,9 +77,8 @@ class TestIRONBark(unittest.TestCase):
         """Test adding a Listener to a Module without Sender."""
         try:
             m = Module("test_2", silent=True)
-            m.addListener("name_1")
-            self.assertTrue(m.getValue("name_1") is None)
-            self.assertTrue(m["name_1"][0] is None)
+            m.addListener("sender_1")
+            self.assertTrue(m["sender_1"] is None)
             m.stopModule()
         except:
             m.stopModule()
@@ -88,11 +88,12 @@ class TestIRONBark(unittest.TestCase):
         """Test adding a Listener to a Module with Sender."""
         try:
             m = Module("test_3", silent=True)
-            m.addSender("name_2", value=10)
+            m.addSender(name="sender_1", path="test_sender.json")
             m2 = Module("test_3b", silent=True)
-            m2.addListener("name_2")
-            self.assertTrue(m2.getValue("name_2") == 10)
-            self.assertTrue(m2["name_2"][0] == 10)
+            m2.addListener("sender_1")
+            self.assertTrue(m2.getValue("sender_1")["tick"] == 0)
+            self.assertTrue(m2["sender_1"]["tick"] == 0)
+            self.assertTrue(m2["sender_1"]["state"] == "idle")
             m.stopModule()
             m2.stopModule()
         except:
@@ -104,8 +105,8 @@ class TestIRONBark(unittest.TestCase):
         """Test restarting a Module."""
         try:
             m = Module("test_4", silent=True)
-            m.addSender("name_3", value=10)
-            m.restartModule("name_3")
+            m.addSender(name="sender_1", path="test_sender.json")
+            m.restartModule("sender_1")
             m.stopModule()
             self.assertTrue(True)
         except:
@@ -116,9 +117,9 @@ class TestIRONBark(unittest.TestCase):
         """Test stopping and starting a Module."""
         try:
             m = Module("test_5", silent=True)
-            m.addSender("name_4", value=10)
-            m.stopModule("name_4")
-            m.startModule("name_4")
+            m.addSender(name="sender_1", path="test_sender.json")
+            m.stopModule("sender_1")
+            m.startModule("sender_1")
             m.stopModule()
             self.assertTrue(True)
         except:
@@ -129,10 +130,10 @@ class TestIRONBark(unittest.TestCase):
         """Test setting a value to a Sender."""
         try:
             m = Module("test_7", silent=True)
-            m.addSender("name_5", value=10)
-            m.setValue("name_5", 20)
-            self.assertTrue(m.getValue("name_5") == 20)
-            self.assertTrue(m["name_5"][0] == 20)
+            m.addSender(name="sender_1", path="test_sender.json")
+            m["sender_1"]["tick"] = 20
+            self.assertTrue(m.getValue("sender_1")["tick"] == 20)
+            self.assertTrue(m["sender_1"]["tick"] == 20)
             m.stopModule()
         except:
             m.stopModule()
@@ -142,12 +143,12 @@ class TestIRONBark(unittest.TestCase):
         """Test setting a value to a Sender from another Module."""
         try:
             m = Module("test_8a", silent=True)
-            m.addSender("name_6", value=10)
+            m.addSender(name="sender_1", path="test_sender.json")
             m2 = Module("test_8b", silent=True)
-            m2.addListener("name_6")
-            m.setValue("name_6", 20)
-            self.assertTrue(m2.getValue("name_6") == 20)
-            self.assertTrue(m2["name_6"][0] == 20)
+            m2.addListener("sender_1")
+            m["sender_1"]["tick"] = 20
+            self.assertTrue(m2.getValue("sender_1")["tick"] == 20)
+            self.assertTrue(m2["sender_1"]["tick"] == 20)
             m.stopModule()
             m2.stopModule()
         except:
@@ -159,12 +160,12 @@ class TestIRONBark(unittest.TestCase):
         """Test setting a value to a Sender from another Module."""
         try:
             m = Module("test_9a", silent=True)
-            m.addSender("name_7", value=10)
+            m.addSender(name="sender_1", path="test_sender.json")
             m2 = Module("test_9b", silent=True)
-            m2.addListener("name_7")
-            m2.setValue("name_7", 20)
-            self.assertTrue(m.getValue("name_7") == 20)
-            self.assertTrue(m2["name_7"][0] == 20)
+            m2.addListener("sender_1")
+            m2["sender_1"]["tick"] = 20
+            self.assertTrue(m.getValue("sender_1")["tick"] == 20)
+            self.assertTrue(m2["sender_1"]["tick"] == 20)
             m.stopModule()
             m2.stopModule()
         except:
@@ -176,10 +177,10 @@ class TestIRONBark(unittest.TestCase):
         """Test removing a Sender from a Module."""
         try:
             m = Module("test_10", silent=True)
-            m.addSender("name_8", value=10)
+            m.addSender(name="sender_1", path="test_sender.json")
             _s, _ = m.getLSName()
             self.assertTrue(len(_s) == 1)
-            m.delSender("name_8")
+            m.delSender("sender_1")
             _s, _ = m.getLSName()
             self.assertTrue(len(_s) == 0)
             m.stopModule()
@@ -192,11 +193,11 @@ class TestIRONBark(unittest.TestCase):
         try:
             m = Module("test_11a", silent=True)
             m2 = Module("test_11b", silent=True)
-            m.addSender("name_9", value=10)
-            m2.addListener("name_9")
+            m.addSender(name="sender_1", path="test_sender.json")
+            m2.addListener("sender_1")
             _, _l = m2.getLSName()
             self.assertTrue(len(_l) == 1)
-            m2.delListener("name_9")
+            m2.delListener("sender_1")
             _, _l = m2.getLSName()
             self.assertTrue(len(_l) == 0)
             m.stopModule()
@@ -211,9 +212,9 @@ class TestIRONBark(unittest.TestCase):
         try:
             m = Module("test_12a", silent=True)
             m2 = Module("test_12b", silent=True)
-            m.addSender("name_10", value=10)
-            m2.addListener("name_10")
-            m.stopModule("name_10")
+            m.addSender(name="sender_1", path="test_sender.json")
+            m2.addListener("sender_1")
+            m.stopModule("sender_1")
             m.stopModule()
             m2.stopModule()
             self.assertTrue(True)
@@ -226,7 +227,7 @@ class TestIRONBark(unittest.TestCase):
         """Test availability of a Module."""
         try:
             m = Module("test_13", silent=True)
-            m.addSender("name_11", value=10)
+            m.addSender(name="sender_1", path="test_sender.json")
             self.assertTrue(m.getLSAvailability(sender=True) == ([True], []))
             m.stopModule()
         except:
@@ -238,8 +239,8 @@ class TestIRONBark(unittest.TestCase):
         try:
             m = Module("test_14a", silent=True)
             m2 = Module("test_14b", silent=True)
-            m.addSender("name_12", value=10)
-            m2.addListener("name_12")
+            m.addSender(name="sender_1", path="test_sender.json")
+            m2.addListener(name="sender_1")
             self.assertTrue(m.getLSAvailability(sender=True) == ([True], []))
             self.assertTrue(m2.getLSAvailability(listener=True) == ([], [True]))
             m.stopModule()
@@ -252,8 +253,8 @@ class TestIRONBark(unittest.TestCase):
     def test_JSON(self) -> None:
         """Test creating a Module from a JSON file."""
         try:
-            m = Module(file="tests/test.json", silent=True)
-            self.assertTrue(m.getValue("sender_1") == {"test": [10, 30, True], "test2": ["a", 1.2]})
+            m = Module(file="test.json", silent=True)
+            self.assertTrue(m.getValue("sender_1") == {"tick": 0})
             m.stopModule()
         except:
             m.stopModule()
@@ -262,9 +263,9 @@ class TestIRONBark(unittest.TestCase):
     def test_JSON_2(self) -> None:
         """Test creating a Module from a JSON file bis."""
         try:
-            m = Module(file="tests/test.json", silent=True)
-            m2 = Module(file="tests/test2.json", silent=True)
-            self.assertTrue(m2.getValue("sender_1") == {"test": [10, 30, True], "test2": ["a", 1.2]})
+            m = Module(file="test.json", silent=True)
+            m2 = Module(file="test2.json", silent=True)
+            self.assertTrue(m2.getValue("sender_1") == {"tick": 0})
             m.stopModule()
             m2.stopModule()
         except:
@@ -275,7 +276,7 @@ class TestIRONBark(unittest.TestCase):
     def test_communication_server(self) -> None:
         """Test communication server side."""
         try:
-            m = Module(file="tests/test3_S.json", silent=True)
+            m = Module(file="test3_S.json", silent=True)
             m.stopModule()
         except:
             m.stopModule()
@@ -284,7 +285,7 @@ class TestIRONBark(unittest.TestCase):
     def test_communication_client(self) -> None:
         """Test communication client side."""
         try:
-            m = Module(file="tests/test3_L.json", silent=True)
+            m = Module(file="test3_L.json", silent=True)
             m.stopModule()
         except:
             m.stopModule()
@@ -293,11 +294,11 @@ class TestIRONBark(unittest.TestCase):
     def test_communication(self) -> None:
         """Test communication between server and client."""
         try:
-            m1 = Module(file="tests/test3_S.json", silent=True)
-            m2 = Module(file="tests/test3_L.json", silent=True)
-            self.assertTrue(m1.getValue("sender_1") == m2.getValue("sender_1"))
-            m1.setValue("sender_1", {"test": [1, 1, False], "test2": ["a", 1.2]})
-            self.assertTrue(m1.getValue("sender_1") == m2.getValue("sender_1"))
+            m1 = Module(file="test3_S.json", silent=True)
+            m2 = Module(file="test3_L.json", silent=True)
+            self.assertTrue(m1["sender_1"]["tick"] == m2["sender_1"]["tick"])
+            m1["sender_1"]["tick"] = 10
+            self.assertTrue(m1["sender_1"]["tick"] == m2["sender_1"]["tick"])
             m2.stopModule()
             m1.stopModule()
         except:
@@ -310,15 +311,15 @@ class TestIRONBark(unittest.TestCase):
         try:
             import time
 
-            m1 = Module(file="tests/test3_S.json", silent=True)
-            m2 = Module(file="tests/test3_L.json", silent=True)
-            self.assertTrue(m1.getValue("sender_1") == m2.getValue("sender_1"))
+            m1 = Module(file="test3_S.json", silent=True)
+            m2 = Module(file="test3_L.json", silent=True)
+            self.assertTrue(m1["sender_1"]["tick"] == m2["sender_1"]["tick"])
             m1.stopModule()
             self.assertTrue(m2.getValue("sender_1") is None)
             time.sleep(0.5)
             m1.restartModule("sender_1")
             time.sleep(0.5)
-            self.assertTrue(m1.getValue("sender_1") == m2.getValue("sender_1"))
+            self.assertTrue(m1["sender_1"]["tick"] == m2.getValue("sender_1")["tick"])
             m1.stopModule()
             m2.stopModule()
         except:
@@ -326,6 +327,93 @@ class TestIRONBark(unittest.TestCase):
             m2.stopModule()
             self.assertTrue(False)
 
+
+    def test_listener_finds_a_later_sender(self) -> None:
+        """Test a Listener added before its Sender, and after the Sender stopped and started again."""
+        try:
+            m2 = Module("test_15b", silent=True)
+            m2.addListener("sender_1")
+            self.assertTrue(m2["sender_1"] is None)
+            self.assertTrue(m2.getValue("sender_1") is None)
+            self.assertTrue(m2.getLSAvailability(listener=True) == ([], [False]))
+            m = Module("test_15a", silent=True)
+            m.addSender(name="sender_1", path="test_sender.json")
+            self.assertTrue(m2["sender_1"]["tick"] == 0)
+            m["sender_1"]["tick"] = 5
+            self.assertTrue(m2.getValue("sender_1") == {"tick": 5, "state": "idle"})
+            m.stopModule()
+            self.assertTrue(m["sender_1"] is None)
+            self.assertTrue(m.getValue("sender_1") is None)
+            self.assertTrue(m.getLSAvailability(sender=True) == ([False], []))
+            self.assertTrue(m2["sender_1"] is None)
+            self.assertTrue(m2.getValue("sender_1") is None)
+            m.startModule()
+            self.assertTrue(m.getLSAvailability(sender=True) == ([True], []))
+            self.assertTrue(m2["sender_1"]["tick"] == 0)
+            m.stopModule()
+            m2.stopModule()
+        except:
+            m.stopModule()
+            m2.stopModule()
+            self.assertTrue(False)
+
+    def test_setValue_4(self) -> None:
+        """Test setValue with several fields, from a Sender and from a Listener."""
+        try:
+            m = Module("test_16a", silent=True)
+            m.addSender(name="sender_1", path="test_sender.json")
+            m2 = Module("test_16b", silent=True)
+            m2.addListener("sender_1")
+            m.setValue("sender_1", {"tick": 3, "state": "moving"})
+            self.assertTrue(m2.getValue("sender_1") == {"tick": 3, "state": "moving"})
+            m2.setValue("sender_1", {"tick": 4})
+            self.assertTrue(m.getValue("sender_1") == {"tick": 4, "state": "moving"})
+            m.restartModule()
+            self.assertTrue(m2.getValue("sender_1") == {"tick": 0, "state": "idle"})
+            m.stopModule()
+            m2.stopModule()
+        except:
+            m.stopModule()
+            m2.stopModule()
+            self.assertTrue(False)
+
+    def test_addSender_value(self) -> None:
+        """Test adding a Sender from a dict, without name or version, and with a wrong name."""
+        from IRONbark.IRONError import IRONMultiInputError, IRONNameMismatch
+
+        try:
+            m = Module("test_17", silent=True)
+            fields = [{"name": "tick", "type": "int", "default": 7}]
+            m.addSender(name="sender_1", value={"fields": fields})
+            self.assertTrue(m["sender_1"]["tick"] == 7)
+            with self.assertRaises(IRONNameMismatch):
+                m.addSender(name="sender_2", value={"name": "other", "fields": fields})
+            with self.assertRaises(IRONMultiInputError):
+                m.addSender(name="sender_2")
+            self.assertTrue(m.getLSName() == (["sender_1"], []))
+            m.stopModule()
+        except:
+            m.stopModule()
+            self.assertTrue(False)
+
+    def test_dumpJSON(self) -> None:
+        """Test saving a Module to a JSON file and creating a Module from it."""
+        import os
+        import tempfile
+
+        try:
+            m = Module(file="test.json", silent=True)
+            m.addListener("nobody")
+            path = os.path.join(tempfile.mkdtemp(), "dump.json")
+            m.dumpJSON(path)
+            m.stopModule()
+            m = Module(file=path, silent=True)
+            self.assertTrue(m.getLSName() == (["sender_1"], ["nobody"]))
+            self.assertTrue(m.getValue("sender_1") == {"tick": 0})
+            m.stopModule()
+        except:
+            m.stopModule()
+            self.assertTrue(False)
 
 if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestIRONBark)

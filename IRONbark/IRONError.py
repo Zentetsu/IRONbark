@@ -50,6 +50,14 @@ class IRONNameExist(Exception):
         super().__init__(name + message)
 
 
+class IRONNameMismatch(Exception):
+    """Exception raised when the schema of a sender has another name than the sender."""
+
+    def __init__(self, name: str, schema_name: str) -> None:
+        """Initialize the exception."""
+        super().__init__(f"{name}: its schema is named {schema_name}.")
+
+
 class IRONNameNotExist(Exception):
     """Exception raised when a name does not exist."""
 

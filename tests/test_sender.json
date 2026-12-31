@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "name": "sender_1",
+  "fields": [
+    { "name": "tick", "type": "int", "default": 0 },
+    { "name": "state", "type": "string", "max_size": 32, "default": "idle" }
+  ]
+}

@@ -1,17 +1,11 @@
 {
-    "name": "test",
-    "sender": {
-        "sender_1": {
-            "test": [
-                10,
-                30,
-                true
-            ],
-            "test2": [
-                "a",
-                1.2
-            ]
-        }
-    },
-    "listener": {}
+  "name": "test",
+  "sender": {
+    "sender_1": {
+      "version": 2,
+      "name": "sender_1",
+      "fields": [{ "name": "tick", "type": "int", "default": 0 }]
+    }
+  },
+  "listener": {}
 }

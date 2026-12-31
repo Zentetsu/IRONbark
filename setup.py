@@ -38,14 +38,14 @@ from setuptools import setup, find_packages
 
 setup(
     name="IRONbark",
-    version="1.2.3",
+    version="1.3.0rc1",
     author="Zentetsu",
     packages=find_packages(exclude=["tests*"]),
     license="GPLv3",
     description="Inter Process Communication",
     long_description=open("README.md").read(),
     long_description_content_type="text/markdown",
-    install_requires=["SharedMemory", "numpy"],
+    install_requires=["sharedmemory[numpy]>=2.0.0rc1,<3", "numpy"],
     url="https://github.com/Zentetsu/IRONbark",
     python_requires=">=3.10",
 )

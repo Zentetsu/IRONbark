@@ -46,10 +46,18 @@ HISTORY:
 2024-11-04	Zen	Adding remote communication, silent mode + Updating docstring
 2024-11-04	Zen	Adding memory size to the Module
 2024-11-05	Zen	Correcting remote connection when sender drops
+2026-12-31	Zen	Updating lib to work with SharedMemory 2
 """  # noqa
 
-from .IRONError import IRONMultiInputError, IRONNameNotExist, IRONNameExist, IRONKeyMissing, IRONSenderListenerEmpty
-from SharedMemory import SharedMemory
+from .IRONError import (
+    IRONMultiInputError,
+    IRONNameNotExist,
+    IRONNameExist,
+    IRONNameMismatch,
+    IRONKeyMissing,
+    IRONSenderListenerEmpty,
+)
+import sharedmemory
 import threading
 import asyncio
 import struct
@@ -57,18 +65,30 @@ import numpy
 import json
 import time
 
+# What a shared memory raises when its sender is not there: not started yet, stopped, killed, or restarting.
+_NO_SENDER = (
+    sharedmemory.SMNotFoundError,
+    sharedmemory.SMNotInitializedError,
+    sharedmemory.SMClosedError,
+    sharedmemory.SMAbandonedError,
+    sharedmemory.SMRestartingError,
+)
+
 
 class Module:
     """Module class focused on communicate data with other modules."""
 
-    def __init__(self, name: str = None, file: str = None, silent: bool = False, size: int = None) -> None:
+    def __init__(
+        self, name: str = None, file: str = None, silent: bool = False, size: int = None
+    ) -> None:
         """Class constructor.
 
         Args:
             name (str, optional): desired name for the module. Defaults to None.
             file (str, optional): path to load JSON file and construct module following is content. Defaults to None.
             silent (bool, optional): True -> will not print any error, False -> will print error. Defaults to False.
-            size (int, optional): size of the shared memory. Defaults to None.
+                True also silences the warnings of SharedMemory, for the whole process.
+            size (int, optional): not used anymore: the schema of a sender gives its size. Defaults to None.
 
         Raises:
             IRONMultiInputError: raise an error when value and path are both at None or initilalized
@@ -78,7 +98,9 @@ class Module:
             raise IRONMultiInputError()
 
         self.sender = {}
+        self.sender_path = {}
         self.listener = {}
+        self.listener_path = {}
         self.remote_sender = [(None, None), None, None, True]
         self.remote_listener = {}
         self.data_remote_sender = None
@@ -88,28 +110,37 @@ class Module:
         self.silent = silent
         self.size = size
 
+        if silent:
+            sharedmemory.silence_warnings()
+
         if file is not None:
             self._loadJSON(file)
         else:
             self.name = name
 
     def dumpJSON(self, file: str) -> None:
-        """Save the module structure into a JSON file.
+        """Save the module structure into a JSON file, that the constructor can load.
 
         Args:
             file (str): path to the JSON file
 
         """
-        _dict = {"name": self.name, "sender": {}, "listener": []}
+        _dict = {"name": self.name, "sender": {}, "listener": {}}
+
+        if self.remote_sender[0] != (None, None):
+            _dict["remote"] = {
+                "ip": self.remote_sender[0][0],
+                "port": self.remote_sender[0][1],
+            }
 
         for k in self.sender.keys():
-            if isinstance(self.sender[k].getValue(), numpy.ndarray):
-                _dict["sender"][k] = self.sender[k].getValue().tolist()
-            else:
-                _dict["sender"][k] = self.sender[k].getValue()
+            _dict["sender"][k] = self.sender_path[k]
 
         for k in self.listener.keys():
-            _dict["listener"].append(k)
+            if k in self.remote_listener:
+                _dict["listener"][k] = list(self.remote_listener[k][0])
+            else:
+                _dict["listener"][k] = []
 
         json_file = open(file, "w+")
         json.dump(_dict, json_file)
@@ -125,13 +156,16 @@ class Module:
         self._checkNameExistOrNot(name, False)
 
         if name in self.remote_listener:
+            self.listener[name] = None
             self.remote_listener[name][1] = threading.Thread(
                 target=self.__createSocketListener,
                 args=(self.remote_listener[name][0], name),
             )
             self.remote_listener[name][1].start()
+        else:
+            self.listener[name] = self._attach(name, 1)
 
-        self.listener[name] = SharedMemory(name, client=False, silent=self.silent)
+        self.listener_path[name] = name
 
     def delListener(self, name: str) -> None:
         """Remove a Shared Memory Server.
@@ -143,6 +177,7 @@ class Module:
         self._checkNameExistOrNot(name)
 
         self.stopModule(name)
+        self.listener_path.pop(name, None)
         self.listener.pop(name)
 
     def addSender(self, name: str, value: any = None, path: str = None) -> None:
@@ -150,18 +185,26 @@ class Module:
 
         Args:
             name (str): Shared Memory name
-            value ([type], optional): value to share with the other module. Defaults to None.
-            path (str, optional): path to load JSON file and share the data inside. Defaults to None.
+            value (dict, optional): schema of the data to share with the other modules. Defaults to None.
+            path (str, optional): path to load the schema from a JSON file. Defaults to None.
+
+        Raises:
+            IRONMultiInputError: raise an error when value and path are both at None or initilalized
+            IRONNameMismatch: raise an error when the schema has another name than the sender
 
         """
         self._checkNameExistOrNot(name, False)
 
-        if self.remote_sender[0] != (None, None):
-            self.remote_sender[2] = threading.Thread(target=self.__createSocketSender, args=(self.remote_sender[0],))
-            self.remote_sender[2].start()
-            self.__updateData(value)
+        schema = self._schema(name, value, path)
 
-        self.sender[name] = SharedMemory(name, value, path, self.size, client=True, silent=self.silent)
+        self.sender[name] = sharedmemory.create(schema)
+        self.sender_path[name] = schema
+
+        if self.remote_sender[0] != (None, None) and self.remote_sender[2] is None:
+            self.remote_sender[2] = threading.Thread(
+                target=self.__createSocketSender, args=(self.remote_sender[0],)
+            )
+            self.remote_sender[2].start()
 
     def delSender(self, name: str) -> None:
         """Remove a Shared Memory Client.
@@ -173,6 +216,7 @@ class Module:
         self._checkNameExistOrNot(name)
 
         self.stopModule(name)
+        self.sender_path.pop(name)
         self.sender.pop(name)
 
     def getLSName(self, listener: bool = True, sender: bool = True) -> list:
@@ -204,45 +248,40 @@ class Module:
             name (str): name of the sender or listener
 
         Returns:
-            [type]: return data
+            dict: the value of each field, or None while the sender is not there
 
         """
         self._checkNameExistOrNot(name, True)
 
-        if name in self.sender.keys():
-            return self.sender[name].getValue()
-        else:
-            if name in self.remote_listener:
-                stop_it = 5
-                asyncio.run(self.__askData())
-                while self.requested and stop_it > 0:
-                    time.sleep(0.1)
-                    stop_it -= 1
+        if name in self.remote_listener:
+            return self._askRemote()
 
-                if self.requested and stop_it == 0:
-                    return None
+        handle = self._handle(name)
+        if handle is None:
+            return None
 
-                return self.data_remote_listener
-            else:
-                return self.listener[name].getValue()
+        try:
+            return handle.read()
+        except _NO_SENDER:
+            return None
 
     def setValue(self, name: str, value: any) -> None:
         """Update data.
 
         Args:
             name (str): name of the sender or listener
-            value ([type]): new value to assign
+            value (dict): new value of the fields to change: {field: value}
 
         """
         self._checkNameExistOrNot(name, True)
 
-        if name in self.sender.keys():
-            self.sender[name].setValue(value)
+        handle = self._handle(name)
+        if handle is None:
+            if not self.silent:
+                print(f"Warning: {name} is not available. Nothing was written.")
+            return
 
-            asyncio.run(self.__newData())
-            self.__updateData(value)
-        else:
-            self.listener[name].setValue(value)
+        handle.write(value)
 
     def getLSAvailability(self, listener: bool = False, sender: bool = False) -> list:
         """Get the availability of each sender and listener.
@@ -259,10 +298,10 @@ class Module:
         _listener = []
 
         if sender:
-            _sender = [self.sender[n].getAvailability() for n in self.sender.keys()]
+            _sender = [self._handle(n) is not None for n in self.sender.keys()]
 
         if listener:
-            _listener = [self.listener[n].getAvailability() for n in self.listener.keys()]
+            _listener = [self._handle(n) is not None for n in self.listener.keys()]
 
         return _sender, _listener
 
@@ -275,19 +314,25 @@ class Module:
         """
         if name is not None:
             self._checkNameExistOrNot(name)
-            if name in self.sender.keys():
-                self.sender[name].restart()
+            names = [name]
+        else:
+            names = list(self.sender.keys()) + list(self.listener.keys())
+
+        for n in names:
+            if n in self.sender.keys():
+                handle = self.sender[n]
+                if handle is not None and handle.available:
+                    handle.restart()
+                else:
+                    if handle is not None:
+                        handle.close()
+                    self.sender[n] = sharedmemory.create(self.sender_path[n])
+
                 self.startRemote(True)
             else:
-                self.listener[name].restart()
-                self.startRemote(False, name)
-        else:
-            for n in self.sender.keys():
-                self.sender[n].restart()
-                self.startRemote(True)
+                if n not in self.remote_listener and self._handle(n) is None:
+                    self.listener[n] = self._attach(n, 1)
 
-            for n in self.listener.keys():
-                self.listener[n].restart()
                 self.startRemote(False, n)
 
     def stopModule(self, name: str = None) -> None:
@@ -298,19 +343,20 @@ class Module:
 
         """
         if name is not None:
-            if name in self.sender.keys():
-                self.sender[name].close()
-                self.stopRemote(True)
-            else:
-                self.listener[name].close()
-                self.stopRemote(False, name)
+            names = [name]
         else:
-            for n in self.sender.keys():
-                self.sender[n].close()
-                self.stopRemote(True)
+            names = list(self.sender.keys()) + list(self.listener.keys())
 
-            for n in self.listener.keys():
-                self.listener[n].close()
+        for n in names:
+            if n in self.sender.keys():
+                if self.sender[n] is not None:
+                    self.sender[n].close()
+                    self.sender[n] = None
+                self.stopRemote(True)
+            elif n in self.listener.keys():
+                if self.listener[n] is not None:
+                    self.listener[n].close()
+                    self.listener[n] = None
                 self.stopRemote(False, n)
 
     def startRemote(self, sender: bool, name: str = "") -> None:
@@ -321,7 +367,11 @@ class Module:
             name (str, optional): name of the listener. Defaults to "".
 
         """
-        if not sender and name in self.remote_listener and not self.remote_listener[name][2]:
+        if (
+            not sender
+            and name in self.remote_listener
+            and not self.remote_listener[name][2]
+        ):
             self.remote_listener[name][1] = threading.Thread(
                 target=self.__createSocketListener,
                 args=(self.remote_listener[name][0], name),
@@ -329,11 +379,11 @@ class Module:
             self.remote_listener[name][2] = True
             self.remote_listener[name][1].start()
         elif sender and not self.remote_sender[3]:
-            self.remote_sender[2] = threading.Thread(target=self.__createSocketSender, args=(self.remote_sender[0],))
+            self.remote_sender[2] = threading.Thread(
+                target=self.__createSocketSender, args=(self.remote_sender[0],)
+            )
             self.remote_sender[3] = True
             self.remote_sender[2].start()
-            self.__updateData(self.sender[list(self.sender.keys())[0]].getValue())
-            asyncio.run(self.__newData())
 
     def stopRemote(self, sender: bool, name: str = "") -> None:
         """Stop remote communication.
@@ -343,7 +393,12 @@ class Module:
             name (str, optional): name of the listener. Defaults to "".
 
         """
-        if not sender and name in self.remote_listener and self.remote_listener[name][1] is not None and self.remote_listener[name][2]:
+        if (
+            not sender
+            and name in self.remote_listener
+            and self.remote_listener[name][1] is not None
+            and self.remote_listener[name][2]
+        ):
             asyncio.run(self.__stopSocket(False, name))
             self.remote_listener[name][1].join()
         elif sender and self.remote_sender[2] is not None and self.remote_sender[3]:
@@ -357,6 +412,7 @@ class Module:
             name (str, optional): if setted will restart only this one. Defaults to None.
 
         """
+        self.stopModule(name)
         self.startModule(name)
 
     def _loadJSON(self, file: str) -> None:
@@ -366,7 +422,6 @@ class Module:
             file (str): path of the JSON file
 
         """
-        # TODO need to be tested
         json_file = open(file)
         value = json.load(json_file)
         json_file.close()
@@ -378,11 +433,115 @@ class Module:
         for s in value["sender"]:
             self.addSender(s, value["sender"][s])
 
-        for s in value["listener"]:
-            if value["listener"][s] != []:
-                self.remote_listener[s] = [value["listener"][s], None, True]
+        listeners = value["listener"]
+        if not isinstance(listeners, dict):
+            listeners = {s: [] for s in listeners}
+
+        for s in listeners:
+            if listeners[s] != []:
+                self.remote_listener[s] = [listeners[s], None, True]
 
             self.addListener(s)
+
+    def _schema(self, name: str, value: dict, path: str) -> dict:
+        """Give the schema of a sender, from its value or from its JSON file.
+
+        Args:
+            name (str): Shared Memory name
+            value (dict): schema, or None
+            path (str): path of the JSON file of the schema, or None
+
+        Raises:
+            IRONMultiInputError: raise an error when value and path are both at None or initilalized
+            IRONNameMismatch: raise an error when the schema has another name than the sender
+
+        Returns:
+            dict: the schema; its "name" is the name of the sender, and its "version" is 2 if it gave none
+
+        """
+        if (value is None) == (path is None):
+            raise IRONMultiInputError("value xor path must be None.")
+
+        if path is not None:
+            json_file = open(path)
+            value = json.load(json_file)
+            json_file.close()
+
+        schema = dict(value)
+        schema.setdefault("version", 2)
+        if schema.setdefault("name", name) != name:
+            raise IRONNameMismatch(name, schema["name"])
+
+        return schema
+
+    def _attach(self, name: str, wait: float, warn: bool = True) -> any:
+        """Open the shared memory of a sender, as a listener.
+
+        Args:
+            name (str): Shared Memory name
+            wait (float): longest wait for the sender, in seconds
+            warn (bool, optional): True -> print a warning when the sender is not there. Defaults to True.
+
+        Returns:
+            sharedmemory.SharedMemory: the shared memory, or None when the sender is not there
+
+        """
+        try:
+            return sharedmemory.open(name=name, wait=wait)
+        except _NO_SENDER as e:
+            if warn and not self.silent:
+                print(f"Warning: {e}. Listener {name} will be set to None.")
+
+            return None
+
+    def _handle(self, name: str) -> any:
+        """Give the shared memory of a sender or a listener, if it can be used now.
+
+        A listener whose sender was not there, or went away, looks for it again: once, without waiting.
+
+        Args:
+            name (str): name of the sender or listener
+
+        Returns:
+            sharedmemory.SharedMemory: the shared memory, or None when it can't be used
+
+        """
+        if name in self.sender.keys():
+            handle = self.sender[name]
+
+            return handle if handle is not None and handle.available else None
+
+        handle = self.listener[name]
+        if handle is not None and handle.available:
+            return handle
+
+        if name in self.remote_listener:
+            return None
+
+        if handle is not None:
+            handle.close()
+
+        self.listener[name] = self._attach(name, 0, warn=False)
+
+        return self.listener[name]
+
+    def _askRemote(self) -> any:
+        """Ask the remote sender for its value, and wait for it half a second at most.
+
+        Returns:
+            dict: the value of each field, or None when the remote sender did not answer
+
+        """
+        stop_it = 5
+        asyncio.run(self.__askData())
+        while self.requested and stop_it > 0:
+            time.sleep(0.1)
+            stop_it -= 1
+
+        if self.requested and stop_it == 0:
+            return None
+
+        return self.data_remote_listener
 
     def _checkNameExistOrNot(self, name: str, exist: bool = True) -> None:
         """Check if a name is already or not used by a shared memory.
@@ -430,7 +589,9 @@ class Module:
             key (str): key
 
         Returns:
-            [type]: return data
+            sharedmemory.SharedMemory: the shared memory of the sender or listener: `module[name][field]` reads a
+                field, `module[name][field] = value` writes it. None while the sender is not there. For a remote
+                listener: a dict, the value of each field.
 
         """
         if type(key) is not str:
@@ -438,10 +599,10 @@ class Module:
 
         self._checkNameExistOrNot(key, True)
 
-        if key in self.sender.keys():
-            return self.sender[key]
-        else:
-            return self.listener[key]
+        if key in self.remote_listener:
+            return self._askRemote()
+
+        return self._handle(key)
 
     def __repr__(self) -> str:
         """Redefine Print value of the Module Class instance.
@@ -450,7 +611,16 @@ class Module:
             str: printable value of Module Class instance
 
         """
-        s = "Name: " + self.name + "\n" + "\tSender: " + list(self.sender.keys()).__repr__() + "\n" + "\tListener: " + list(self.listener.keys()).__repr__()
+        s = (
+            "Name: "
+            + self.name
+            + "\n"
+            + "\tSender: "
+            + list(self.sender.keys()).__repr__()
+            + "\n"
+            + "\tListener: "
+            + list(self.listener.keys()).__repr__()
+        )
 
         return s
 
@@ -462,22 +632,39 @@ class Module:
 
         """
 
-        async def __handleSocket(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-            data = None
+        async def __handleSocket(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        ) -> None:
+            # This thread reads the shared memory through a handle of its own: a handle is used by one thread.
+            handle = None
 
             while self.remote_sender[3]:
                 try:
                     try:
-                        request = await asyncio.wait_for(reader.readexactly(3), timeout=1.0)
+                        request = await asyncio.wait_for(
+                            reader.readexactly(3), timeout=1.0
+                        )
                     except asyncio.TimeoutError:
                         continue
 
-                    if self.new_data:
-                        data = self.data_remote_sender
-                        self.new_data = False
-
                     request = request.decode()
                     if request == "ASK":
+                        data = None
+                        try:
+                            if handle is None or not handle.available:
+                                if handle is not None:
+                                    handle.close()
+                                handle = None
+                                handle = sharedmemory.open(
+                                    name=next(iter(self.sender)), wait=0
+                                )
+                            data = handle.read()
+                            for k in data:
+                                if isinstance(data[k], numpy.ndarray):
+                                    data[k] = data[k].tolist()
+                        except (sharedmemory.SMError, StopIteration):
+                            data = None
+
                         data_enc = json.dumps(data).encode()
                         data_length = struct.pack(">I", len(data_enc))
 
@@ -487,6 +674,9 @@ class Module:
                         request = ""
                 except asyncio.IncompleteReadError:
                     break
+
+            if handle is not None:
+                handle.close()
 
             writer.close()
             await writer.wait_closed()
@@ -500,7 +690,9 @@ class Module:
                 await server.wait_closed()
 
         async def __initComm() -> None:
-            self.remote_sender[1] = asyncio.create_task(__startServer(remote[0], remote[1]))
+            self.remote_sender[1] = asyncio.create_task(
+                __startServer(remote[0], remote[1])
+            )
 
             while not self.remote_sender[1].done():
                 await asyncio.sleep(0.1)
@@ -516,7 +708,9 @@ class Module:
 
         """
 
-        async def receiveDataDel(reader: asyncio.StreamReader, delimiter: bytes = b"END") -> bytes:
+        async def receiveDataDel(
+            reader: asyncio.StreamReader, delimiter: bytes = b"END"
+        ) -> bytes:
             data = b""
             while True:
                 chunk = await reader.readexactly(1)
@@ -531,7 +725,9 @@ class Module:
             data = await reader.readexactly(size)
             return data
 
-        async def __handleSocket(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, name: str) -> None:
+        async def __handleSocket(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter, name: str
+        ) -> None:
             size = 0
             send = False
             data = None
@@ -545,22 +741,31 @@ class Module:
 
                         if send:
                             try:
-                                start_frame = await asyncio.wait_for(reader.readexactly(3), timeout=1.0)
+                                start_frame = await asyncio.wait_for(
+                                    reader.readexactly(3), timeout=1.0
+                                )
                             except asyncio.TimeoutError:
                                 break
 
                             start_frame = start_frame.decode()
 
-                            if start_frame == "ACK" and (request := await receiveDataDel(reader)) != b"":
+                            if (
+                                start_frame == "ACK"
+                                and (request := await receiveDataDel(reader)) != b""
+                            ):
                                 size = struct.unpack(">I", request)[0]
 
-                            if start_frame == "PKG" and (request := await receiveDataSize(reader, size)) != b"":
+                            if (
+                                start_frame == "PKG"
+                                and (request := await receiveDataSize(reader, size))
+                                != b""
+                            ):
                                 data = json.loads(request.decode())
                                 self.data_remote_listener = data
                                 size = 0
                                 send = False
                                 self.requested = False
-                except asyncio.IncompleteReadError:
+                except (asyncio.IncompleteReadError, ConnectionError):
                     break
 
             self.data_remote_listener = None
@@ -570,7 +775,7 @@ class Module:
                 try:
                     reader, writer = await asyncio.open_connection(ip, port)
                     await __handleSocket(reader, writer, name)
-                except ConnectionRefusedError:
+                except OSError:  # refused, or reset: the sender is not there, or just stopped
                     time.sleep(0.1)
 
         asyncio.run(__startClient(remote[0], remote[1], name))
@@ -578,15 +783,9 @@ class Module:
     async def __askData(self) -> None:
         self.requested = True
 
-    async def __newData(self) -> None:
-        self.new_data = True
-
     async def __stopSocket(self, sender: bool = False, name: str = "") -> None:
         if sender and self.remote_sender[1]:
             self.remote_sender[1].cancel()
             self.remote_sender[3] = False
         elif name != "":
             self.remote_listener[name][2] = False
-
-    def __updateData(self, value: any) -> None:
-        self.data_remote_sender = value
