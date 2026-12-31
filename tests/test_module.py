@@ -41,12 +41,20 @@ HISTORY:
 2024-11-05	Zen	Avoid infinite loop when FAIL
 """  # noqa
 
+import os
 import sys
 
-sys.path.insert(0, "../")
+TESTS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(TESTS))
 
-from IRONbark.Module import Module
-import unittest
+from IRONbark.Module import Module  # noqa: E402
+import unittest  # noqa: E402
+
+
+def _file(name: str) -> str:
+    """Give the path of a JSON file of the tests folder, wherever the tests are run from."""
+    return os.path.join(TESTS, name)
+
 
 
 class TestIRONBark(unittest.TestCase):
@@ -64,7 +72,7 @@ class TestIRONBark(unittest.TestCase):
         """Test adding a Sender to a Module."""
         try:
             m = Module("test_1", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             self.assertTrue(m.getValue("sender_1")["tick"] == 0)
             self.assertTrue(m["sender_1"]["tick"] == 0)
             self.assertTrue(m["sender_1"]["state"] == "idle")
@@ -88,7 +96,7 @@ class TestIRONBark(unittest.TestCase):
         """Test adding a Listener to a Module with Sender."""
         try:
             m = Module("test_3", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2 = Module("test_3b", silent=True)
             m2.addListener("sender_1")
             self.assertTrue(m2.getValue("sender_1")["tick"] == 0)
@@ -105,7 +113,7 @@ class TestIRONBark(unittest.TestCase):
         """Test restarting a Module."""
         try:
             m = Module("test_4", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m.restartModule("sender_1")
             m.stopModule()
             self.assertTrue(True)
@@ -117,7 +125,7 @@ class TestIRONBark(unittest.TestCase):
         """Test stopping and starting a Module."""
         try:
             m = Module("test_5", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m.stopModule("sender_1")
             m.startModule("sender_1")
             m.stopModule()
@@ -130,7 +138,7 @@ class TestIRONBark(unittest.TestCase):
         """Test setting a value to a Sender."""
         try:
             m = Module("test_7", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m["sender_1"]["tick"] = 20
             self.assertTrue(m.getValue("sender_1")["tick"] == 20)
             self.assertTrue(m["sender_1"]["tick"] == 20)
@@ -143,7 +151,7 @@ class TestIRONBark(unittest.TestCase):
         """Test setting a value to a Sender from another Module."""
         try:
             m = Module("test_8a", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2 = Module("test_8b", silent=True)
             m2.addListener("sender_1")
             m["sender_1"]["tick"] = 20
@@ -160,7 +168,7 @@ class TestIRONBark(unittest.TestCase):
         """Test setting a value to a Sender from another Module."""
         try:
             m = Module("test_9a", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2 = Module("test_9b", silent=True)
             m2.addListener("sender_1")
             m2["sender_1"]["tick"] = 20
@@ -177,7 +185,7 @@ class TestIRONBark(unittest.TestCase):
         """Test removing a Sender from a Module."""
         try:
             m = Module("test_10", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             _s, _ = m.getLSName()
             self.assertTrue(len(_s) == 1)
             m.delSender("sender_1")
@@ -193,7 +201,7 @@ class TestIRONBark(unittest.TestCase):
         try:
             m = Module("test_11a", silent=True)
             m2 = Module("test_11b", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2.addListener("sender_1")
             _, _l = m2.getLSName()
             self.assertTrue(len(_l) == 1)
@@ -212,7 +220,7 @@ class TestIRONBark(unittest.TestCase):
         try:
             m = Module("test_12a", silent=True)
             m2 = Module("test_12b", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2.addListener("sender_1")
             m.stopModule("sender_1")
             m.stopModule()
@@ -227,7 +235,7 @@ class TestIRONBark(unittest.TestCase):
         """Test availability of a Module."""
         try:
             m = Module("test_13", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             self.assertTrue(m.getLSAvailability(sender=True) == ([True], []))
             m.stopModule()
         except:
@@ -239,7 +247,7 @@ class TestIRONBark(unittest.TestCase):
         try:
             m = Module("test_14a", silent=True)
             m2 = Module("test_14b", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2.addListener(name="sender_1")
             self.assertTrue(m.getLSAvailability(sender=True) == ([True], []))
             self.assertTrue(m2.getLSAvailability(listener=True) == ([], [True]))
@@ -253,7 +261,7 @@ class TestIRONBark(unittest.TestCase):
     def test_JSON(self) -> None:
         """Test creating a Module from a JSON file."""
         try:
-            m = Module(file="test.json", silent=True)
+            m = Module(file=_file("test.json"), silent=True)
             self.assertTrue(m.getValue("sender_1") == {"tick": 0})
             m.stopModule()
         except:
@@ -263,8 +271,8 @@ class TestIRONBark(unittest.TestCase):
     def test_JSON_2(self) -> None:
         """Test creating a Module from a JSON file bis."""
         try:
-            m = Module(file="test.json", silent=True)
-            m2 = Module(file="test2.json", silent=True)
+            m = Module(file=_file("test.json"), silent=True)
+            m2 = Module(file=_file("test2.json"), silent=True)
             self.assertTrue(m2.getValue("sender_1") == {"tick": 0})
             m.stopModule()
             m2.stopModule()
@@ -276,7 +284,7 @@ class TestIRONBark(unittest.TestCase):
     def test_communication_server(self) -> None:
         """Test communication server side."""
         try:
-            m = Module(file="test3_S.json", silent=True)
+            m = Module(file=_file("test3_S.json"), silent=True)
             m.stopModule()
         except:
             m.stopModule()
@@ -285,7 +293,7 @@ class TestIRONBark(unittest.TestCase):
     def test_communication_client(self) -> None:
         """Test communication client side."""
         try:
-            m = Module(file="test3_L.json", silent=True)
+            m = Module(file=_file("test3_L.json"), silent=True)
             m.stopModule()
         except:
             m.stopModule()
@@ -294,8 +302,8 @@ class TestIRONBark(unittest.TestCase):
     def test_communication(self) -> None:
         """Test communication between server and client."""
         try:
-            m1 = Module(file="test3_S.json", silent=True)
-            m2 = Module(file="test3_L.json", silent=True)
+            m1 = Module(file=_file("test3_S.json"), silent=True)
+            m2 = Module(file=_file("test3_L.json"), silent=True)
             self.assertTrue(m1["sender_1"]["tick"] == m2["sender_1"]["tick"])
             m1["sender_1"]["tick"] = 10
             self.assertTrue(m1["sender_1"]["tick"] == m2["sender_1"]["tick"])
@@ -311,8 +319,8 @@ class TestIRONBark(unittest.TestCase):
         try:
             import time
 
-            m1 = Module(file="test3_S.json", silent=True)
-            m2 = Module(file="test3_L.json", silent=True)
+            m1 = Module(file=_file("test3_S.json"), silent=True)
+            m2 = Module(file=_file("test3_L.json"), silent=True)
             self.assertTrue(m1["sender_1"]["tick"] == m2["sender_1"]["tick"])
             m1.stopModule()
             self.assertTrue(m2.getValue("sender_1") is None)
@@ -337,7 +345,7 @@ class TestIRONBark(unittest.TestCase):
             self.assertTrue(m2.getValue("sender_1") is None)
             self.assertTrue(m2.getLSAvailability(listener=True) == ([], [False]))
             m = Module("test_15a", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             self.assertTrue(m2["sender_1"]["tick"] == 0)
             m["sender_1"]["tick"] = 5
             self.assertTrue(m2.getValue("sender_1") == {"tick": 5, "state": "idle"})
@@ -361,7 +369,7 @@ class TestIRONBark(unittest.TestCase):
         """Test setValue with several fields, from a Sender and from a Listener."""
         try:
             m = Module("test_16a", silent=True)
-            m.addSender(name="sender_1", path="test_sender.json")
+            m.addSender(name="sender_1", path=_file("test_sender.json"))
             m2 = Module("test_16b", silent=True)
             m2.addListener("sender_1")
             m.setValue("sender_1", {"tick": 3, "state": "moving"})
@@ -402,7 +410,7 @@ class TestIRONBark(unittest.TestCase):
         import tempfile
 
         try:
-            m = Module(file="test.json", silent=True)
+            m = Module(file=_file("test.json"), silent=True)
             m.addListener("nobody")
             path = os.path.join(tempfile.mkdtemp(), "dump.json")
             m.dumpJSON(path)
