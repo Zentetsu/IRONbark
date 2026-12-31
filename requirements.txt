@@ -1,2 +1,2 @@
-SharedMemory>=1.5.0
+SharedMemory>=1.5.0, <= 1.6.0
 numpy>=1.21
