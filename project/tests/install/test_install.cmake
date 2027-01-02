@@ -11,6 +11,9 @@
 #   SHAREDMEMORY_DIR     otherwise, where the installed one is
 # -----------------------------------------------------------------------------
 
+# A script has no rules of its own: without this line, an older CMake reads it with the rules of its first version.
+cmake_minimum_required(VERSION 3.18)
+
 set(work ${BUILD}/install_test)
 set(prefix ${work}/prefix)
 
