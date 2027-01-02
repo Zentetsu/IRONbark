@@ -50,7 +50,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and test in Ubuntu 18.04
         run: |
-          docker run --rm -v "$PWD":/src -w /src -e SM_CLEANUP_PATH= ubuntu:18.04 bash -ec '
+          # --init: the container gets a first process that takes the ended processes away. Without it a bridge that
+          # has ended stays listed by the system, and the tests that wait for its end see it as still there.
+          docker run --init --rm -v "$PWD":/src -w /src -e SM_CLEANUP_PATH= ubuntu:18.04 bash -ec '
             apt-get update -qq
             apt-get install -y -qq gcc make git python3-pip > /dev/null
             python3 -m pip install -q --upgrade pip
