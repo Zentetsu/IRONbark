@@ -1,5 +1,12 @@
 # IRONBark
 
+[![PyPI version](https://img.shields.io/pypi/v/IRONbark?include_prereleases&label=PyPI)](https://pypi.org/project/IRONbark/)
+[![Downloads](https://img.shields.io/pypi/dm/IRONbark?label=downloads)](https://pypi.org/project/IRONbark/)
+[![Tests](https://github.com/Zentetsu/IRONbark/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Zentetsu/IRONbark/actions/workflows/tests.yml)
+[![Python](https://img.shields.io/badge/Python-3.10_--_3.14-blue.svg)](https://www.python.org/downloads/)
+![Platforms](https://img.shields.io/badge/Linux_|_macOS-lightgrey.svg)
+[![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](http://www.gnu.org/licenses/gpl-3.0)
+
 Share data between programs, on one machine or on several: a small ROS-like library, in Python and in C.
 
 A program creates a **node**. A node **hosts** topics, and is a **guest** of the topics of other nodes. A **topic** is a set of
