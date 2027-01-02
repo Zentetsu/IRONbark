@@ -1,0 +1,65 @@
+# The Python package. `pip install .` compiles the C code of IRONBark and of SharedMemory and its Python wrapper into
+# one module, ironbark._core: a Python user never runs CMake. In the repository, SharedMemory's C code is first put in
+# dependencies/sharedmemory by tools/fetch_sharedmemory.py; a source package carries it (docs/DECISIONS.md D-27). The C library
+# alone is still built with CMake (CMakeLists.txt).
+[build-system]
+requires = ["setuptools>=77", "cffi>=1.17"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "IRONbark"
+version = "2.0.0rc1"
+description = "Communication between programs through SharedMemory 2: C core, Python API"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-only"
+license-files = [
+    "LICENSE",
+    "project/ib/src/vendor/cjson/LICENSE",
+    "dependencies/sharedmemory/LICENSE",
+]
+dependencies = ["cffi>=1.17"]
+classifiers = [
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+
+[project.optional-dependencies]
+numpy = ["numpy"]              # for fields of type numpy; everything else works without
+test = ["pytest", "numpy"]
+
+[project.urls]
+Repository = "https://github.com/Zentetsu/IRONbark"
+
+[tool.setuptools]
+package-dir = { "" = "bindings/python" }
+packages = ["ironbark"]
+
+[tool.pytest.ini_options]
+testpaths = ["bindings/python/tests"]
+
+# Style of the Python code (docs/RULES.md): PEP 8 with lines of 99 characters at most, PEP 257 docstrings written the
+# Google way. `ruff check` and `ruff format --check`, at the top of the repository.
+[tool.ruff]
+line-length = 99
+target-version = "py310"
+# Not ours: SharedMemory's sources, and what the builds make.
+extend-exclude = ["dependencies", "build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# The C declarations are kept as the headers write them, on one line each.
+"bindings/python/build_ffi.py" = ["E501"]
+# The tests have their own layout: wide lines, and one docstring per test that says what it catches.
+"bindings/python/tests/*" = ["D", "E501"]
+
+[tool.ruff.format]
+# Not reformatted: the tests, and the Python examples of the Markdown files (their comments are aligned by hand).
+exclude = ["bindings/python/tests/*.py", "*.md"]

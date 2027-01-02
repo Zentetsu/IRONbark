@@ -1,0 +1,97 @@
+# The tests: the C library and the Python package, on Linux and on macOS.
+# SharedMemory is pulled at the commit written in cmake/SharedMemory.cmake (docs/DECISIONS.md D-27).
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The tests never start the real cleanup utility of SharedMemory.
+  SM_CLEANUP_PATH: ""
+  IB_BRIDGE_PATH: "" # nor a bridge
+
+jobs:
+  c:
+    name: C, ${{ matrix.build }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        build: [Debug, Release] # Debug: with AddressSanitizer and UBSan
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DBUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  # An old system that embedded boards still run: Ubuntu 18.04, gcc 7.5. Its CMake (3.10) is too old for SharedMemory
+  # and IRONBark: a newer one is installed with pip.
+  c-old:
+    name: C, Ubuntu 18.04 (gcc 7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test in Ubuntu 18.04
+        run: |
+          docker run --rm -v "$PWD":/src -w /src -e SM_CLEANUP_PATH= ubuntu:18.04 bash -ec '
+            apt-get update -qq
+            apt-get install -y -qq gcc make git python3-pip > /dev/null
+            python3 -m pip install -q --upgrade pip
+            python3 -m pip install -q cmake
+            gcc --version | head -1
+            cmake --version | head -1
+            cmake -S . -B /tmp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
+            cmake --build /tmp/build --parallel
+            ctest --test-dir /tmp/build --output-on-failure
+          '
+
+  python:
+    name: Python ${{ matrix.python }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.14"] # the oldest and the newest supported
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: SharedMemory's sources
+        run: python tools/fetch_sharedmemory.py
+      - name: Install
+        run: pip install ".[test]"
+      - name: Test
+        run: pytest -q
+
+  style:
+    name: Style
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install ruff
+      - run: ruff check bindings/python tools examples setup.py
+      - run: ruff format --check bindings/python tools examples setup.py

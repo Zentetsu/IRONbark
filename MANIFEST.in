@@ -1,0 +1,14 @@
+# What a source package needs so that `pip install` can compile the C code, with no network: IRONBark's library and its
+# bridge, and SharedMemory's, put in dependencies/sharedmemory by tools/fetch_sharedmemory.py. The C tests, the specs and the CMake
+# files stay in the repository.
+include LICENSE README.md
+include bindings/python/build_ffi.py bindings/python/flat.c
+recursive-include project/ib/include *.h
+recursive-include project/ib/src *.c *.h LICENSE
+recursive-include project/bridge/src *.c *.h
+recursive-include project/tools/ib_bridge *.c
+recursive-include dependencies/sharedmemory *.c *.h LICENSE
+recursive-include bindings/python/tests *.py
+prune build
+prune bindings/python/ironbark/bin
+global-exclude *.so *.o __pycache__/*

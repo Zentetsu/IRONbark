@@ -1,0 +1,14 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# The header of IRONBark includes the header of SharedMemory. Looked for beside IRONBark first: it is there when it was
+# installed with it.
+find_dependency(SharedMemory @IB_SHAREDMEMORY_VERSION@ CONFIG HINTS "${PACKAGE_PREFIX_DIR}")
+
+include("${CMAKE_CURRENT_LIST_DIR}/IRONBarkTargets.cmake")
+
+set(IRONBark_LIBRARIES IRONBark::ironbark)
+set_and_check(IRONBark_INCLUDE_DIRS "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@")
+
+check_required_components(IRONBark)

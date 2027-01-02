@@ -1,0 +1,35 @@
+# Naming check only: the names of the C code, as the code writes them.
+#   functions, variables, parameters, members     snake_case
+#   types                                         snake_case, ending in _t
+#   macros and the values of an enum              UPPER_CASE
+Checks: '-*,readability-identifier-naming'
+
+# The project's own headers too; not the system's, not the test framework.
+HeaderFilterRegex: 'project/(ib/include/ironbark|ib/src/(error|file|node|topic)|tests)/'
+
+CheckOptions:
+  - key: readability-identifier-naming.FunctionCase
+    value: lower_case
+  - key: readability-identifier-naming.VariableCase
+    value: lower_case
+  - key: readability-identifier-naming.ParameterCase
+    value: lower_case
+  - key: readability-identifier-naming.MemberCase
+    value: lower_case
+  - key: readability-identifier-naming.StructCase
+    value: lower_case
+  - key: readability-identifier-naming.UnionCase
+    value: lower_case
+  - key: readability-identifier-naming.EnumCase
+    value: lower_case
+  - key: readability-identifier-naming.TypedefCase
+    value: lower_case
+  - key: readability-identifier-naming.TypedefSuffix
+    value: _t
+  - key: readability-identifier-naming.EnumConstantCase
+    value: UPPER_CASE
+  - key: readability-identifier-naming.MacroDefinitionCase
+    value: UPPER_CASE
+  # A constant of a whole file: snake_case in the library, UPPER_CASE for the tables of the tests. Both are accepted.
+  - key: readability-identifier-naming.GlobalConstantCase
+    value: aNy_CasE
